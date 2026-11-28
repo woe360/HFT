@@ -31,14 +31,29 @@ class PaperExecutor:
         fill = walk_book(asks if o.side == "buy" else bids, o.notional)
         if not fill.complete:
             return {"status": "rejected", "reason": "book too thin"}
-        fee = fill.filled_notional * self.fees[f"{o.market}_taker"]
-        qty = fill.filled_notional / fill.avg_px
+        # Fill exactly the ordered qty at the walked average price. (Deriving qty from
+        # notional / avg_px left dust on exits: selling at the bid oversold vs mid.)
+        qty = o.qty
+        fee = qty * fill.avg_px * self.fees[f"{o.market}_taker"]
         signed = qty if o.side == "buy" else -qty
         k = (o.market, o.coin)
         self.book.positions[k] = self.book.positions.get(k, 0.0) + signed
         self.book.prices[k] = fill.avg_px
         self.cash -= signed * fill.avg_px + fee
         rec = {"status": "filled", "order": o, "avg_px": fill.avg_px, "qty": qty, "fee": fee}
+        self.fills.append(rec)
+        self.mark()
+        return rec
+
+    def book_fill(self, o: Order, avg_px: float, fee: float) -> dict:
+        """Book a fill whose price and fee were decided elsewhere (the maker-entry simulation).
+        The order must already have passed the risk layer when it was posted."""
+        signed = o.qty if o.side == "buy" else -o.qty
+        k = (o.market, o.coin)
+        self.book.positions[k] = self.book.positions.get(k, 0.0) + signed
+        self.book.prices[k] = avg_px
+        self.cash -= signed * avg_px + fee
+        rec = {"status": "filled", "order": o, "avg_px": avg_px, "qty": o.qty, "fee": fee}
         self.fills.append(rec)
         self.mark()
         return rec

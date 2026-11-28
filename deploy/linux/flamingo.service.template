@@ -1,0 +1,32 @@
+# Rendered by `python -m hlcarry services install` on Linux (run as root).
+# Placeholders: {{NAME}} {{USER}} {{PYTHON}} {{COMMAND}} {{WORKDIR}} {{LOG}}
+[Unit]
+Description=Flamingo {{NAME}}
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{USER}}
+Group={{USER}}
+WorkingDirectory={{WORKDIR}}
+ExecStart={{PYTHON}} -m hlcarry {{COMMAND}}
+Environment=PYTHONUNBUFFERED=1
+# Optional secrets (e.g. ANTHROPIC_API_KEY=...), root-owned, mode 0640, never in the repo.
+EnvironmentFile=-/etc/flamingo/env
+Restart=always
+RestartSec=10
+KillSignal=SIGTERM
+TimeoutStopSec=30
+StandardOutput=append:{{LOG}}
+StandardError=append:{{LOG}}
+# Hardening: read-only system, writable only under data/.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths={{WORKDIR}}/data {{WORKDIR}}/config
+ReadOnlyPaths=/etc/flamingo
+
+[Install]
+WantedBy=multi-user.target

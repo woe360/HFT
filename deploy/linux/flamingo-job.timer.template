@@ -1,0 +1,10 @@
+# Rendered by `python -m hlcarry services install` on Linux. Persistent=true runs a missed job after boot.
+[Unit]
+Description=Flamingo {{NAME}} at {{HOUR}}:{{MINUTE}}
+
+[Timer]
+OnCalendar=*-*-* {{HOUR}}:{{MINUTE}}:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

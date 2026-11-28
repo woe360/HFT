@@ -1,4 +1,8 @@
 requests>=2.31
 websockets>=12
+anthropic>=2.14
+argon2-cffi>=23.1   # password hashing (argon2id)
+segno>=1.6          # 2FA setup QR codes, generated locally
 # dev
 pytest>=8
+pyotp>=2.9          # tests: plays the authenticator app

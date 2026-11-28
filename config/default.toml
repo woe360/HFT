@@ -9,6 +9,10 @@ env = "mainnet"
 [recorder]
 coins = ["BTC", "ETH", "SOL", "HYPE"]
 channels = ["l2Book", "trades", "activeAssetCtx"]
+# Also record each coin's USDC spot book (found via scanner.spot_aliases at startup),
+# stored as l2Book.spot.<COIN> / trades.spot.<COIN>.
+record_spot = true
+spot_channels = ["l2Book", "trades"]
 data_dir = "data/raw"
 # Poll REST funding + asset contexts this often, as a cross-check of the stream.
 rest_poll_seconds = 60
@@ -33,12 +37,93 @@ lookback_hours = 72
 hold_hours = 168
 # Only report trades whose expected net edge clears this (in bps of notional).
 min_net_edge_bps = 5
+# Skip a perp/spot pair whose prices differ by more than this. A huge gap means
+# the spot token with that name is a different asset (or differently scaled),
+# not a real basis. Real perp/spot basis on liquid coins is a few bps.
+max_abs_basis_bps = 300
 # Perp name -> spot token name, where Hyperliquid names them differently.
 # GUESS: verify these against spotMeta before trusting the scanner output.
 [scanner.spot_aliases]
 BTC = "UBTC"
 ETH = "UETH"
 SOL = "USOL"
+
+[watch]
+# Mac notifications on/off (alerts are still logged and written to data/alerts.jsonl).
+notifications = true
+# Alert threshold in bps; falls back to scanner.min_net_edge_bps if unset.
+min_edge_bps = 5
+interval_minutes = 15
+# Don't re-alert the same coin (and same kind) within this window.
+cooldown_hours = 6
+# Ignore markets whose taker round trip costs more than this (thin books).
+max_round_trip_cost_bps = 60
+
+[backtest]
+signal_hours = 24
+# GUESS: flat slippage for 4 taker fills on liquid coins at ~$1k (live scan showed 0.3-1.8).
+taker_slippage_bps = 4.0
+
+[venues]
+# Cross-venue funding scanner (public data only, no keys). Fees are UNVERIFIED guesses
+# (base tier); check each exchange's fee page before trusting break-even numbers.
+min_volume_usd = 5000000
+[venues.binance]
+enabled = true
+taker = 0.0005
+maker = 0.0002
+weight_per_min = 600     # Binance allows 2400/min per IP; we use a quarter
+[venues.bybit]
+enabled = true
+taker = 0.00055
+maker = 0.0002
+weight_per_min = 120
+
+[api]
+# Hyperliquid limits REST by weight per IP (~1200/min). Every process here shares
+# that budget, so each gets a slice (weight per minute). Total stays well under.
+recorder = 300
+paper = 300
+watcher = 200
+dashboard = 200
+backtest = 200
+cli = 200
+
+[backup]
+# Nightly at 03:30 (launchd / systemd timer). Paper books, journal, summaries, local config.
+dest = "~/FlamingoBackups"
+include_raw = false     # raw market data is large; turn on only if you have the space
+
+[metrics]
+# Annual risk-free rate subtracted in Sharpe/Sortino (0 = none).
+risk_free_rate = 0.0
+
+[account]
+# Display name for the local dashboard account.
+name = "Dom"
+# Calendar days (P&L page) are counted in this time zone.
+timezone = "Europe/Vilnius"
+
+[dashboard]
+# Where the dashboard listens. Keep 127.0.0.1 on a Mac. On a server, set this to the
+# machine's Tailscale IP (100.x.y.z) so only your tailnet can reach it. Never 0.0.0.0.
+host = "127.0.0.1"
+port = 8787
+
+[ai]
+# Linux servers (no macOS Keychain): the Anthropic key is read from ANTHROPIC_API_KEY,
+# or from this file (owner-only permissions, 0600 or 0400). Never put it in the repo.
+key_file = "/etc/flamingo/anthropic_key"
+
+[auth]
+# "accounts": username + password (argon2id), optional authenticator-app 2FA, roles and invites.
+#   The first admin account is created on this machine at first start (Settings > People after that).
+# "local": passwordless sign-in from trusted addresses. Kept for tests only.
+provider = "accounts"
+# Addresses allowed to sign in and to use the dashboard's actions (local provider).
+# 100.64.0.0/10 is Tailscale's range: add it on a server reached over Tailscale, where
+# Tailscale's own login (Apple ID / Google, with 2FA) decides who is on the network.
+trusted_networks = ["127.0.0.1/32", "::1/128"]
 
 [risk]
 max_notional_per_coin_usd = 2000
@@ -49,3 +134,226 @@ max_hedge_imbalance = 0.05
 max_daily_loss_usd = 100
 max_orders_per_minute = 30
 kill_switch_file = "KILL"
+
+[paper]
+# Paper trading loop: python -m hlcarry paper. Simulated fills only, no keys.
+equity_usd = 10000
+interval_seconds = 60
+rescan_minutes = 30
+# Entry needs projected edge over this hold (at lookback-average funding, after
+# taker fees + slippage) >= scanner.min_net_edge_bps. The 180d backtest showed
+# long holds beat in/out timing, because every round trip costs ~24 bps.
+hold_hours = 720
+min_hold_hours = 72
+# Exit when the trailing funding mean (scanner lookback) drops below this APR.
+exit_apr = 0.02
+max_open_carries = 2
+# Skip thin markets whose taker round trip costs more than this (same rule as the watcher).
+max_round_trip_cost_bps = 60
+# Maker entries (carry-maker book): rest this long, hedge a naked leg after this.
+maker_timeout_s = 600
+maker_leg_window_s = 120
+min_funding_pos_share = 0.7
+equity_every_seconds = 300
+state_dir = "data/paper"
+
+# Strategy books run side by side by `python -m hlcarry paper` (A/B testing on the same data).
+# Each has its own capital, state (data/paper/books/<name>/) and optional limits/params.
+[[paper.books]]
+name = "carry-taker"
+strategy = "carry"
+entry_mode = "taker"
+capital = 10000
+
+[[paper.books]]
+name = "carry-maker"
+strategy = "carry"
+entry_mode = "maker_with_fallback"   # rest at the touch; legging window, then taker
+capital = 10000
+
+[[paper.books]]
+name = "xvenue-paper"
+strategy = "xvenue"
+capital = 10000
+[paper.books.params]
+notional_usd = 1000
+entry_apr = 0.15          # enter when the 72h average spread is at least this
+exit_apr = 0.05
+min_stability = 0.8       # share of hours the spread kept its sign
+max_breakeven_days = 7
+max_open = 1
+min_hold_hours = 24
+max_basis_bps = 150       # close if the two venues' prices drift this far apart
+rescan_minutes = 30
+[paper.books.limits]
+max_daily_loss_usd = 100
+
+# ---- Aggressive paper books (strategy plugins, hlcarry/strategies/builtin.py) ----
+# Each has its own $10k paper capital and limits; a loss or a bug stops only that book.
+[[paper.books]]
+name = "carry-rotate-3x"
+strategy = "plugin:carry_rotate"
+capital = 10000
+[paper.books.params]
+perp_leverage = 3          # spot leg in cash, perp short margined at 3x -> ~95% of capital deployed
+utilization = 0.95
+maker = true               # rest the perp leg at the touch, taker fallback after maker_ttl_s
+maker_ttl_s = 180
+min_entry_apr = 0.10
+exit_apr = 0.03
+hysteresis_apr = 0.10      # rotate only if the new coin pays at least this much more APR...
+switch_margin = 1.5        # ...and the expected gain over expected_hold_days beats 1.5x the switching cost
+expected_hold_days = 14
+min_hold_hours = 24
+rescan_minutes = 30
+[paper.books.limits]
+max_leverage = 2.0
+max_notional_per_coin_usd = 10000
+max_gross_notional_usd = 20000
+max_daily_loss_usd = 300
+
+[[paper.books]]
+name = "funding-spike"
+strategy = "plugin:funding_spike"
+capital = 10000
+[paper.books.params]
+entry_apr = 0.40           # current funding above this...
+exit_apr_8h = 0.15         # ...exit when the 8h average drops below this
+max_hold_hours = 72
+min_hold_hours = 2
+notional_usd = 3000
+max_open = 2
+max_round_trip_cost_bps = 50
+[paper.books.limits]
+max_leverage = 1.6
+max_notional_per_coin_usd = 3500
+max_gross_notional_usd = 15000
+max_daily_loss_usd = 250
+
+[[paper.books]]
+name = "mm-hype"
+strategy = "plugin:market_maker"
+capital = 10000
+[paper.books.params]
+coin = "HYPE"
+half_spread_bps = 6
+size_usd = 300
+max_inventory_usd = 1500
+skew = 0.5
+requote_bps = 3
+[paper.books.limits]
+max_leverage = 1.0
+max_notional_per_coin_usd = 2000
+max_gross_notional_usd = 4000
+max_daily_loss_usd = 150
+max_orders_per_minute = 60
+
+[[paper.books]]
+name = "mm-hype-v2"
+strategy = "plugin:market_maker_v2"
+capital = 10000
+[paper.books.params]
+coin = "HYPE"
+half_spread_bps = 8        # covers the ~4.4 bps 30 s adverse move seen on v1 + 1.5 bps maker fee
+vol_mult = 0.5             # half-spread = max(base, 0.5 x 1-minute realised vol)
+vol_tau_s = 60
+guard_bps = 6              # mid moved > 6 bps in 15 s, or > 85% of taker flow one way: pull that side
+guard_window_s = 15
+guard_cooldown_s = 10
+flow_share = 0.85
+flow_min_qty = 50
+size_usd = 200
+max_inventory_usd = 1000   # hard limit: stop adding, unwind passively at the touch
+skew = 1.0
+requote_bps = 3
+hedge_spot = false         # optional: buy HYPE spot against a short inventory beyond hedge_threshold_usd
+hedge_threshold_usd = 800
+[paper.books.limits]
+max_leverage = 1.0
+max_notional_per_coin_usd = 1500
+max_gross_notional_usd = 3000
+max_daily_loss_usd = 100
+max_orders_per_minute = 60
+
+[[paper.books]]
+name = "trend-lev"
+strategy = "plugin:trend_lev"
+capital = 10000
+[paper.books.params]
+coins = ["HYPE", "BTC", "ETH", "SOL"]
+lookback_h = 48            # breakout of the previous 48 hourly highs/lows
+stop_atr = 2.5             # initial stop 2.5 ATR from entry
+trail_atr = 3.0            # trailing stop 3 ATR from the best price since entry
+min_atr_pct = 0.3          # skip dead (< 0.3%/h) and chaotic (> 4%/h) markets
+max_atr_pct = 4.0
+min_lev = 5                # leverage per position 5x-10x by breakout strength and calm; total gross <= 10x
+max_lev = 10
+[paper.books.limits]
+max_leverage = 10.5
+max_notional_per_coin_usd = 110000
+max_gross_notional_usd = 110000
+max_daily_loss_usd = 3000  # 30%: generous so the strategy shows its real behaviour; liquidation is modelled too
+
+[[paper.books]]
+name = "trend-1x"
+strategy = "plugin:trend_lev"
+aggressive = false
+label = "Trend 1x (same rules as trend-lev)"
+risk_note = "Unleveraged trend following: still directional, so expect drawdowns of a quarter of the book in choppy markets."
+capital = 10000
+[paper.books.params]
+coins = ["HYPE", "BTC", "ETH", "SOL"]
+lookback_h = 48
+stop_atr = 2.5
+trail_atr = 3.0
+min_atr_pct = 0.3
+max_atr_pct = 4.0
+min_lev = 1                # fixed 1x: one position at a time at 1x equity
+max_lev = 1
+[paper.books.limits]
+max_leverage = 1.5
+max_notional_per_coin_usd = 11000
+max_gross_notional_usd = 11000
+max_daily_loss_usd = 3000
+
+[[paper.books]]
+name = "trend-2x"
+strategy = "plugin:trend_lev"
+label = "Trend 2x (same rules as trend-lev)"
+risk_note = "2x trend following: drawdowns roughly double those of 1x; liquidation is far away but losing streaks compound."
+capital = 10000
+[paper.books.params]
+coins = ["HYPE", "BTC", "ETH", "SOL"]
+lookback_h = 48
+stop_atr = 2.5
+trail_atr = 3.0
+min_atr_pct = 0.3
+max_atr_pct = 4.0
+min_lev = 2                # fixed 2x: one position at a time at 2x equity
+max_lev = 2
+[paper.books.limits]
+max_leverage = 2.5
+max_notional_per_coin_usd = 21000
+max_gross_notional_usd = 21000
+max_daily_loss_usd = 3000
+
+[[paper.books]]
+name = "basis-revert"
+strategy = "plugin:basis_revert"
+capital = 10000
+[paper.books.params]
+coins = ["BTC", "ETH", "SOL", "HYPE"]
+window = 240               # one sample a minute -> 4h rolling mean/std
+min_samples = 60
+entry_z = 2.5
+exit_z = 0.3
+stop_z = 5.0
+max_hold_hours = 24
+notional_usd = 2000
+max_open = 1
+[paper.books.limits]
+max_leverage = 1.0
+max_notional_per_coin_usd = 2500
+max_gross_notional_usd = 5000
+max_daily_loss_usd = 150
+

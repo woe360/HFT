@@ -1,0 +1,16 @@
+[Unit]
+Description=Flamingo {{NAME}} (scheduled)
+
+[Service]
+Type=oneshot
+User={{USER}}
+Group={{USER}}
+WorkingDirectory={{WORKDIR}}
+ExecStart={{PYTHON}} -m hlcarry {{ARGS}}
+Environment=PYTHONUNBUFFERED=1
+StandardOutput=append:{{LOG}}
+StandardError=append:{{LOG}}
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths={{WORKDIR}}/data {{BACKUP_DIR}}

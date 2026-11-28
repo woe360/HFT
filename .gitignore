@@ -6,3 +6,17 @@ config/local.toml
 __pycache__/
 .pytest_cache/
 .venv/
+# your own strategy files stay local unless you choose to commit them
+strategies/user/*.py
+!strategies/user/_template.py
+# local state, logs and archives (added with the dashboard work)
+# your builder specs and paused/removed lists (local state)
+config/strategies/
+*.log
+*.tar.gz
+*.part
+*.tmp
+data/auth/
+screenshots/
+shots*/
+.DS_Store

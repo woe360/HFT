@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in</title>
+<link rel="icon" href="/static/brand/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/static/brand/favicon-32.png">
+<link rel="apple-touch-icon" href="/static/brand/apple-touch-icon.png">
+
+<script>
+(function(){
+  var t = "system"; try { t = localStorage.getItem("hlc.theme") || "system"; } catch(e){}
+  var dark = t === "dark" || (t === "system" && !(window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches));
+  document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;1,6..72,300&display=swap" rel="stylesheet">
+<style>
+:root{--radius:2px;
+  --bg:#1f1915; --ink:#efe7dc; --ink-2:#c9bdae; --muted:#9a8d7e; --faint:#6f6458;
+  --line:rgba(239,231,220,.09); --line-2:rgba(239,231,220,.16); --panel:rgba(42,34,28,.55);
+  --accent:#f3dfae; --accent-line:#d9b35f; --down:#e3a07a; --gold-hi:#fff1cc; --field:rgba(239,231,220,.08); --btn-bg:rgba(217,179,95,.18);
+  --bg-img:radial-gradient(1100px 700px at 12% -10%,#4a3a2d 0%,transparent 62%),radial-gradient(900px 600px at 95% 20%,#382b22 0%,transparent 60%),radial-gradient(800px 600px at 40% 110%,#2e241c 0%,transparent 70%);
+  --serif:"Newsreader",Georgia,serif; --sans:"Inter",system-ui,-apple-system,sans-serif;
+  color-scheme:dark;
+}
+:root[data-theme="light"]{
+  --bg:#efe8e0; --ink:#3d3833; --ink-2:#554e47; --muted:#7d746a; --faint:#a39a90;
+  --line:rgba(61,56,51,.12); --line-2:rgba(61,56,51,.2); --panel:#f6f1ea;
+  --accent:#8a6a3f; --accent-line:#8a6a3f; --down:#b0532e; --gold-hi:#5e400c; --field:rgba(61,56,51,.08); --btn-bg:rgba(184,138,60,.2);
+  --bg-img:radial-gradient(1100px 700px at 12% -10%,#f6f1ea 0%,transparent 62%),radial-gradient(900px 600px at 95% 20%,#e9e1d6 0%,transparent 60%);
+  color-scheme:light;
+}
+*{box-sizing:border-box;margin:0}
+html{background:var(--bg)}
+body{min-height:100vh;display:grid;grid-template-rows:1fr;color:var(--ink);font:14px/1.5 var(--sans);background:var(--bg-img),var(--bg);background-attachment:fixed;-webkit-font-smoothing:antialiased}
+button{font:inherit;cursor:pointer}
+main{display:grid;place-items:center;padding:40px 16px}
+.box{width:100%;max-width:880px;display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);background:var(--panel);min-height:440px}
+.art{position:relative;overflow:hidden;isolation:isolate;background:radial-gradient(90% 80% at 100% 100%,#7f8d55 0%,transparent 55%),radial-gradient(80% 90% at 0% 0%,#6a7c48 0%,transparent 55%),linear-gradient(135deg,#4c6430,#2f4a1b 70%,#3f5a26)}
+.art:after{content:"";position:absolute;inset:0;opacity:.1;mix-blend-mode:overlay;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+.art .tag{position:absolute;top:18px;left:20px;font-size:11.5px;color:rgba(255,255,255,.62)}
+.art .ghost{position:absolute;right:-60px;top:-30px;width:440px;height:auto;opacity:.16;filter:grayscale(1) brightness(.35);mix-blend-mode:multiply;pointer-events:none}
+.art .big{position:absolute;left:24px;bottom:26px;font:300 46px/1 var(--serif);color:#d8e8a4;letter-spacing:-.02em}
+.art .big small{display:block;font:12px var(--sans);letter-spacing:0;color:rgba(216,232,164,.7);margin-top:10px}
+.form{position:relative;display:flex}
+.go{flex:1;display:flex;align-items:center;justify-content:center;width:100%;min-height:100%;padding:44px 40px;border:0;border-radius:0;background:transparent;color:var(--accent);font:500 16px var(--sans);letter-spacing:-.005em;cursor:pointer;transition:background .18s,color .18s}
+.go:hover{background:rgba(217,179,95,.08);color:var(--gold-hi)}
+.go:active{background:rgba(217,179,95,.14)}
+.go:focus-visible{outline:2px solid var(--accent-line);outline-offset:-6px}
+.go:disabled{cursor:progress;opacity:.7}
+.go .arr{display:inline-block;margin-left:10px;transition:transform .18s}
+.go:hover .arr{transform:translateX(3px)}
+.err{position:absolute;left:0;right:0;bottom:22px;text-align:center;color:var(--down);font-size:12.5px;pointer-events:none}
+.form{position:relative;display:flex;align-items:center;justify-content:center;padding:40px}
+.auth{width:100%;max-width:340px;display:flex;flex-direction:column;gap:14px}
+.auth[hidden]{display:none}
+.auth h2{font:500 20px var(--sans);letter-spacing:-.01em;margin-bottom:4px;color:var(--ink)}
+.auth label{display:flex;flex-direction:column;gap:6px;font-size:12.5px;color:var(--muted)}
+.auth label[hidden]{display:none}
+.auth input{padding:10px 12px;border:1px solid transparent;border-radius:var(--radius);background:var(--field);color:var(--ink);font:14px var(--sans)}
+.auth input:focus-visible{outline:2px solid var(--accent-line);outline-offset:0}
+.btnp{margin-top:6px;padding:11px 14px;border:1px solid var(--accent-line);border-radius:var(--radius);background:var(--btn-bg);color:var(--accent);font:500 14px var(--sans);cursor:pointer}
+.btnp:hover{filter:brightness(1.1)}
+.btnp:disabled{opacity:.6;cursor:progress}
+.go-local{border:0;background:none;color:var(--muted);font:13px var(--sans);cursor:pointer;padding:4px;align-self:center}
+.hint{font-size:12.5px;color:var(--muted);line-height:1.5}
+.err{color:var(--down);font-size:12.5px;min-height:18px;position:static}
+.meter{height:3px;background:var(--line);border-radius:var(--radius);margin-top:-8px}
+.meter i{display:block;height:100%;width:0;background:var(--down);transition:width .2s}
+.meter i[data-s="ok"]{background:#8fd05c}
+footer{text-align:center;color:var(--faint);font-size:12px;padding:0 16px 22px}
+@media (max-width:720px){ main{padding:0;place-items:stretch} .box{grid-template-columns:1fr;grid-template-rows:1fr 1fr;min-height:100vh;border:0} .art{min-height:0} }
+</style>
+</head>
+<body>
+<main>
+  <div class="box">
+    <div class="art"><img class="ghost" src="/static/brand/flamingo-logo.png" alt="" aria-hidden="true"><div class="big">Funding carry<small>Long spot, short perp, collect funding.</small></div></div>
+    <div class="form" id="panel">
+      <form class="auth" id="fLogin" hidden novalidate autocomplete="on">
+        <h2>Sign in</h2>
+        <label><span>Username</span><input name="username" id="lUser" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+        <label><span>Password</span><input name="password" id="lPass" type="password" autocomplete="current-password" required></label>
+        <label id="lCodeRow" hidden><span>6-digit code from your authenticator app</span><input name="code" id="lCode" inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="[0-9 ]*"></label>
+        <button class="btnp" type="submit" id="lGo">Sign in</button>
+        <button class="go-local" type="button" id="lLocal" hidden>Continue on this Mac →</button>
+        <p class="err" id="lErr" role="alert"></p>
+      </form>
+      <form class="auth" id="fSetup" hidden novalidate>
+        <h2>Create the admin account</h2>
+        <p class="hint">First start: this account manages people and capital. It can only be created on this machine, once.</p>
+        <label><span>Your name</span><input id="sName" autocomplete="name"></label>
+        <label><span>Username</span><input id="sUser" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+        <label><span>Password</span><input id="sPass" type="password" autocomplete="new-password"></label>
+        <div class="meter" aria-hidden="true"><i id="sMeter"></i></div>
+        <label><span>Password again</span><input id="sPass2" type="password" autocomplete="new-password"></label>
+        <p class="hint" id="sHint">At least 10 characters, mixing three of: lowercase, uppercase, digits, symbols (or 16+ characters).</p>
+        <button class="btnp" type="submit">Create admin account</button>
+        <p class="err" id="sErr" role="alert"></p>
+      </form>
+      <form class="auth" id="fInvite" hidden novalidate>
+        <h2>Set your password</h2>
+        <p class="hint">You were invited. Choose a password to finish setting up your account.</p>
+        <label><span>Password</span><input id="iPass" type="password" autocomplete="new-password"></label>
+        <label><span>Password again</span><input id="iPass2" type="password" autocomplete="new-password"></label>
+        <button class="btnp" type="submit">Set password and sign in</button>
+        <p class="err" id="iErr" role="alert"></p>
+      </form>
+    </div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const post = async (path, body) => {
+  const r = await fetch(path, {method: "POST", credentials: "same-origin", headers: {"Content-Type": "application/json", "X-HLCarry": "1"}, body: JSON.stringify(body)});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.error || ("error " + r.status)); e.needCode = j.need_code; throw e; }
+  return j;
+};
+const show = id => { ["fLogin", "fSetup", "fInvite"].forEach(x => $(x).hidden = x !== id); const f = $(id).querySelector("input"); f && f.focus(); };
+function strength(pw){
+  let c = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter(r => r.test(pw)).length;
+  return pw.length < 10 ? 0.15 : pw.length >= 16 ? 1 : c >= 3 ? 0.75 : 0.4;
+}
+$("sPass").addEventListener("input", () => { const v = strength($("sPass").value); $("sMeter").style.width = (v * 100) + "%"; $("sMeter").dataset.s = v >= 0.75 ? "ok" : "weak"; });
+(async () => {
+  if (location.pathname === "/invite") { show("fInvite"); return; }
+  let st = {}; try { st = await (await fetch("/api/auth/status", {credentials: "same-origin"})).json(); } catch (e) {}
+  if (st.first_run) show("fSetup");
+  else { show("fLogin"); $("lLocal").hidden = !st.local; }
+})();
+$("fLogin").onsubmit = async e => {
+  e.preventDefault(); $("lErr").textContent = ""; $("lGo").disabled = true;
+  try {
+    await post("/api/auth/login", {username: $("lUser").value, password: $("lPass").value, code: $("lCode").value});
+    location.replace("/" + (location.hash || ""));
+  } catch (err) {
+    if (err.needCode) { $("lCodeRow").hidden = false; $("lCode").focus(); $("lErr").textContent = $("lCode").value ? err.message : ""; }
+    else $("lErr").textContent = err.message;
+  } finally { $("lGo").disabled = false; }
+};
+$("lLocal").onclick = async () => { try { await post("/api/auth/login", {}); location.replace("/"); } catch (err) { $("lErr").textContent = err.message; } };
+$("fSetup").onsubmit = async e => {
+  e.preventDefault(); $("sErr").textContent = "";
+  try { await post("/api/auth/setup", {name: $("sName").value, username: $("sUser").value, password: $("sPass").value, password2: $("sPass2").value}); location.replace("/#settings?s=account"); }
+  catch (err) { $("sErr").textContent = err.message; }
+};
+$("fInvite").onsubmit = async e => {
+  e.preventDefault(); $("iErr").textContent = "";
+  try { await post("/api/auth/invite", {token: location.hash.slice(1), password: $("iPass").value, password2: $("iPass2").value}); history.replaceState(null, "", "/"); location.replace("/"); }
+  catch (err) { $("iErr").textContent = err.message; }
+};
+</script>
+</body>
+</html>
